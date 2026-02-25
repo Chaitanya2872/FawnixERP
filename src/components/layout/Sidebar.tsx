@@ -1,16 +1,23 @@
-import { useState, type FocusEvent } from "react";
-import { NavLink } from "react-router-dom";
+import { useEffect, useState, type FocusEvent } from "react";
+import { NavLink, useLocation } from "react-router-dom";
 import type { LucideIcon } from "lucide-react";
 import {
+  ArrowRightLeft,
   BarChart3,
   Boxes,
   Building2,
   Calculator,
+  ChevronDown,
+  CircleDollarSign,
+  HeartPulse,
   LayoutDashboard,
+  PackageOpen,
+  RotateCcw,
   Settings,
   ShoppingBag,
   ShoppingCart,
   Target,
+  TrendingUp,
   UserPlus,
   Users,
 } from "lucide-react";
@@ -22,6 +29,7 @@ type SidebarNavItem = {
   to: string;
   icon: LucideIcon;
   end?: boolean;
+  children?: readonly SidebarNavItem[];
 };
 
 type SidebarNavSection = {
@@ -39,7 +47,19 @@ const ERP_NAV_SECTIONS: readonly SidebarNavSection[] = [
   {
     heading: "Operations",
     items: [
-      { label: "Inventory", to: "/inventory", icon: Boxes },
+      {
+        label: "Inventory",
+        to: "/inventory/item-master",
+        icon: Boxes,
+        children: [
+          { label: "Executive Overview", to: "/inventory/executive-overview", icon: TrendingUp },
+          { label: "Inventory Health", to: "/inventory/health", icon: HeartPulse },
+          { label: "Item Master", to: "/inventory/item-master", icon: PackageOpen },
+          { label: "Orders", to: "/inventory/orders", icon: CircleDollarSign },
+          { label: "Transactions", to: "/inventory/transactions", icon: ArrowRightLeft },
+          { label: "Returnable", to: "/inventory/returnable", icon: RotateCcw },
+        ],
+      },
       { label: "Sales", to: "/sales", icon: ShoppingCart },
       { label: "Purchases", to: "/purchases", icon: ShoppingBag },
     ],
@@ -68,8 +88,17 @@ const ERP_NAV_SECTIONS: readonly SidebarNavSection[] = [
 ];
 
 export function Sidebar() {
+  const location = useLocation();
   const [isExpanded, setIsExpanded] = useState(false);
+  const [isInventoryOpen, setIsInventoryOpen] = useState(true);
   const isCollapsed = !isExpanded;
+  const inventoryIsActive = location.pathname.startsWith("/inventory");
+
+  useEffect(() => {
+    if (inventoryIsActive) {
+      setIsInventoryOpen(true);
+    }
+  }, [inventoryIsActive]);
 
   function handleBlur(event: FocusEvent<HTMLElement>): void {
     const nextFocusedElement = event.relatedTarget;
@@ -133,6 +162,85 @@ export function Sidebar() {
               <ul className="space-y-1">
                 {section.items.map((item) => {
                   const Icon = item.icon;
+                  const hasChildren = Boolean(item.children?.length);
+                  const parentIsActive = hasChildren
+                    ? inventoryIsActive
+                    : location.pathname === item.to || location.pathname.startsWith(`${item.to}/`);
+
+                  if (hasChildren) {
+                    return (
+                      <li key={item.label} className="space-y-1">
+                        <button
+                          type="button"
+                          onClick={() => setIsInventoryOpen((prev) => !prev)}
+                          className={cn(
+                            "group flex w-full items-center rounded-md border-l-2 py-2.5 text-sm font-medium transition-colors duration-200",
+                            isCollapsed ? "justify-center gap-0 px-2" : "gap-3 px-3",
+                            parentIsActive
+                              ? "border-blue-600 bg-blue-50 text-blue-700"
+                              : "border-transparent text-slate-600 hover:bg-blue-50 hover:text-blue-700"
+                          )}
+                          aria-expanded={isInventoryOpen}
+                          aria-label="Toggle Inventory submodules"
+                        >
+                          <Icon
+                            className={cn(
+                              "h-4 w-4 shrink-0 transition-colors duration-200",
+                              parentIsActive
+                                ? "text-blue-600"
+                                : "text-slate-400 group-hover:text-blue-600"
+                            )}
+                            aria-hidden="true"
+                          />
+                          <span
+                            className={cn(
+                              "overflow-hidden whitespace-nowrap text-left transition-[opacity,max-width] duration-200",
+                              isCollapsed ? "max-w-0 opacity-0" : "max-w-36 opacity-100"
+                            )}
+                          >
+                            {item.label}
+                          </span>
+                          {!isCollapsed && (
+                            <ChevronDown
+                              className={cn(
+                                "ml-auto h-4 w-4 text-slate-400 transition-transform",
+                                isInventoryOpen ? "rotate-180" : "rotate-0"
+                              )}
+                              aria-hidden="true"
+                            />
+                          )}
+                        </button>
+
+                        {!isCollapsed && isInventoryOpen && (
+                          <ul className="ml-7 space-y-1 border-l border-blue-100 pl-3">
+                            {item.children!.map((child) => {
+                              const ChildIcon = child.icon;
+                              return (
+                                <li key={child.to}>
+                                  <NavLink
+                                    to={child.to}
+                                    end={child.end}
+                                    className={({ isActive }) =>
+                                      cn(
+                                        "group flex items-center gap-2 rounded-md px-2 py-2 text-xs font-medium transition-colors",
+                                        isActive
+                                          ? "bg-blue-100 text-blue-700"
+                                          : "text-slate-600 hover:bg-blue-50 hover:text-blue-700"
+                                      )
+                                    }
+                                  >
+                                    <ChildIcon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                                    <span>{child.label}</span>
+                                  </NavLink>
+                                </li>
+                              );
+                            })}
+                          </ul>
+                        )}
+                      </li>
+                    );
+                  }
+
                   return (
                     <li key={item.to}>
                       <NavLink
