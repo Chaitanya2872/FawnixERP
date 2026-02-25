@@ -3,7 +3,8 @@ import { AppLayout } from "@/components/layout/AppLayout";
 
 // import DashboardPage from "@/modules/dashboard/page";
 import InventoryPage from "@/modules/inventory/page";
-// import SalesPage from "@/modules/sales/page";
+import SalesPage from "@/modules/sales/page";
+import SalesAnalyticsPage from "@/modules/sales/analytics";
 // import PurchasesPage from "@/modules/purchases/page";
 // import LeadsPage from "@/modules/crm/lead-management/page";
 // import AccountingPage from "@/modules/accounting/page";
@@ -17,7 +18,8 @@ export const router = createBrowserRouter([
     children: [
     //   { index: true, element: <DashboardPage /> },
       { path: "inventory", element: <InventoryPage /> },
-    //   { path: "sales", element: <SalesPage /> },
+      { path: "sales", element: <SalesPage /> },
+      { path: "sales/analytics", element: <SalesAnalyticsPage /> },
     //   { path: "purchases", element: <PurchasesPage /> },
     //   { path: "crm/leads", element: <LeadsPage /> },
     //   { path: "accounting", element: <AccountingPage /> },
