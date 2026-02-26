@@ -105,6 +105,24 @@
 //     return dateObj.toLocaleDateString("en-GB");
 //   };
 
+//
+//   const normalizeItemFromApi = (item = {}) => {
+//     const stockValue =
+//       item.stock ??
+//       item.current_stock ??
+//       Math.max((Number(item.inward_quantity) || 0) - (Number(item.outward_quantity) || 0), 0);
+//
+//     return {
+//       ...item,
+//       stock: normalizeStock(stockValue),
+//       price: parseFloat(item.price) || 0,
+//       unit: item.unit || "PCS",
+//       min_stock: item.min_stock || 10,
+//       inward_quantity: Number(item.inward_quantity) || 0,
+//       outward_quantity: Number(item.outward_quantity) || 0,
+//       last_updated_date: item.last_updated_date || null,
+//     };
+//   };
 //   const getItemTransactionSummary = (item) => {
 //     const skuKey = (item?.sku || "").trim().toUpperCase();
 //     if (!skuKey || !transactionSummary[skuKey]) {
@@ -1821,7 +1839,23 @@ export default function ItemMaster() {
     if (Number.isNaN(dateObj.getTime())) return "—";
     return dateObj.toLocaleDateString("en-GB");
   };
+  const normalizeItemFromApi = (item = {}) => {
+    const stockValue =
+      item.stock ??
+      item.current_stock ??
+      Math.max((Number(item.inward_quantity) || 0) - (Number(item.outward_quantity) || 0), 0);
 
+    return {
+      ...item,
+      stock: normalizeStock(stockValue),
+      price: parseFloat(item.price) || 0,
+      unit: item.unit || "PCS",
+      min_stock: item.min_stock || 10,
+      inward_quantity: Number(item.inward_quantity) || 0,
+      outward_quantity: Number(item.outward_quantity) || 0,
+      last_updated_date: item.last_updated_date || null,
+    };
+  };
   const getItemTransactionSummary = (item) => {
     const skuKey = (item?.sku || "").trim().toUpperCase();
     if (!skuKey || !transactionSummary[skuKey]) {
@@ -1869,13 +1903,7 @@ export default function ItemMaster() {
       const res = await axios.get(API_URL);
       console.log("Fetched items:", res.data);
       
-      const formattedItems = res.data.map(item => ({
-        ...item,
-        stock: normalizeStock(item.stock),
-        price: parseFloat(item.price) || 0,
-        unit: item.unit || "PCS",
-        min_stock: item.min_stock || 10,
-      }));
+      const formattedItems = (Array.isArray(res.data) ? res.data : []).map(normalizeItemFromApi);
       
       setItems(formattedItems);
       setFiltered(formattedItems);
@@ -3441,4 +3469,5 @@ export default function ItemMaster() {
     </div>
   );
 }
+
 

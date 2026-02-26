@@ -984,6 +984,13 @@ const Transactions = () => {
     (Number(t?.received_stock) || 0) -
     (Number(t?.consumed_stock) || 0);
 
+  const normalizeTransactionFromApi = (t = {}) => ({
+    ...t,
+    opening_stock: Number(t?.opening_stock) || 0,
+    received_stock: Number(t?.received_stock) || 0,
+    consumed_stock: Number(t?.consumed_stock) || 0,
+  });
+
   /* ================= FUNCTIONS ================= */
   const extractModules = (itemName) => {
     if (!itemName) return "-";
@@ -1015,8 +1022,9 @@ const Transactions = () => {
       const res = await fetch(API_URL);
       if (!res.ok) throw new Error(`HTTP error! status: ${res.status}`);
       const data = await res.json();
-      setTransactions(data);
-      setFiltered(data);
+      const normalized = (Array.isArray(data) ? data : []).map(normalizeTransactionFromApi);
+      setTransactions(normalized);
+      setFiltered(normalized);
     } catch (error) {
       console.error("Error loading transactions:", error);
       alert("Failed to load transactions. Please check the server.");
@@ -1274,9 +1282,16 @@ const Transactions = () => {
   /* ================= CALCULATIONS ================= */
   const closing = (t) => getClosingValue(t);
 
-  const totalOpening = filtered.reduce((s, t) => s + (t.opening_stock || 0), 0);
-  const totalReceived = filtered.reduce((s, t) => s + (t.received_stock || 0), 0);
-  const totalConsumed = filtered.reduce((s, t) => s + (t.consumed_stock || 0), 0);
+  const totalOpening = filtered.reduce(
+    (s, t) =>
+      s +
+      (getDisplayTxnType(t?.transaction_type) === "OPENING"
+        ? (Number(t?.opening_stock) || 0)
+        : 0),
+    0
+  );
+  const totalReceived = filtered.reduce((s, t) => s + (Number(t?.received_stock) || 0), 0);
+  const totalConsumed = filtered.reduce((s, t) => s + (Number(t?.consumed_stock) || 0), 0);
   const totalClosing = totalOpening + totalReceived - totalConsumed;
 
   const chartData = [
