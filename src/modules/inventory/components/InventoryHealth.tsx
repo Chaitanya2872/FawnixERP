@@ -477,10 +477,8 @@ const InventoryHealth = () => {
             </div>
           </div>
         </div>
-
       </div>
     </div>
   );
 };
-
 export default InventoryHealth;

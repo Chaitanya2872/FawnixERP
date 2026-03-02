@@ -1,6 +1,7 @@
 "use client";
 
 import React from "react";
+import "./inventory-theme.css";
 
 interface InventoryLayoutProps {
   children: React.ReactNode;
@@ -9,7 +10,7 @@ interface InventoryLayoutProps {
 
 function InventoryLayout({ children, addProductButton }: InventoryLayoutProps) {
   return (
-    <div className="flex flex-col gap-6 p-6 md:p-8">
+    <div className="inventory-module flex flex-col gap-6 p-6 md:p-8">
       {/* Page header */}
       <div className="flex items-start justify-between gap-4">
         <div>

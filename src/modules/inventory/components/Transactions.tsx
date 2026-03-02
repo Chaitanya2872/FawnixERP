@@ -922,18 +922,11 @@
 // export default Transactions;
 import React, { useEffect, useState } from "react";
 import { FiPlus } from "react-icons/fi";
-import {
-  BarChart,
-  Bar,
-  XAxis,
-  YAxis,
-  Tooltip,
-  ResponsiveContainer
-} from "recharts";
-import { Search, Filter, X, Download, Upload, Package, TrendingUp, AlertCircle, CheckCircle, Tag, Eye, PenLine, Trash2 } from "lucide-react";
+import { Search, Filter, X, Download, Upload, Package, Eye, PenLine, Trash2 } from "lucide-react";
 import * as XLSX from "xlsx";
 import { parseConsolidatedInventoryFile } from "../../utils/inventoryConsolidatedParser";
 import { INVENTORY_ITEMS_API, TRANSACTIONS_API_WITH_SLASH } from "../api";
+import { inventoryService } from "../../../services/inventory.services";
 import "./Transactions.css";
 
 const API_URL = TRANSACTIONS_API_WITH_SLASH;
@@ -1281,6 +1274,19 @@ const Transactions = () => {
 
   /* ================= CALCULATIONS ================= */
   const closing = (t) => getClosingValue(t);
+  const getQuantityLabel = (txnType) => {
+    const displayType = getDisplayTxnType(txnType);
+    if (displayType === "INWARD") return "Inward Quantity";
+    if (displayType === "OUTWARD") return "Outward Quantity";
+    return "Quantity";
+  };
+
+  const getQuantityValue = (txn) => {
+    const displayType = getDisplayTxnType(txn?.transaction_type);
+    if (displayType === "INWARD") return Number(txn?.received_stock) || 0;
+    if (displayType === "OUTWARD") return Number(txn?.consumed_stock) || 0;
+    return (Number(txn?.received_stock) || 0) + (Number(txn?.consumed_stock) || 0);
+  };
 
   const totalOpening = filtered.reduce(
     (s, t) =>
@@ -1293,12 +1299,6 @@ const Transactions = () => {
   const totalReceived = filtered.reduce((s, t) => s + (Number(t?.received_stock) || 0), 0);
   const totalConsumed = filtered.reduce((s, t) => s + (Number(t?.consumed_stock) || 0), 0);
   const totalClosing = totalOpening + totalReceived - totalConsumed;
-
-  const chartData = [
-    { name: "Opening", value: totalOpening },
-    { name: "Inward", value: totalReceived },
-    { name: "Outward", value: totalConsumed }
-  ];
 
   /* ================= ACTIONS ================= */
   const openAdd = () => {
@@ -1373,25 +1373,25 @@ const Transactions = () => {
           return;
         }
 
-        const endpoint = isReceive ? `${API_URL}receive` : `${API_URL}consume`;
-        const params = isReceive
-          ? new URLSearchParams({
-              item_id: String(selected.id),
-              quantity: String(qty),
-              transaction_date: form.transaction_date,
+        const endpoint = isReceive
+          ? inventoryService.receive({
+              itemId: selected.id,
+              quantity: qty,
+              transactionDate: form.transaction_date,
               supplier: form.supplier || "",
               reference: form.reference || "",
               notes: form.notes || "",
             })
-          : new URLSearchParams({
-              item_id: String(selected.id),
-              quantity: String(qty),
-              transaction_date: form.transaction_date,
+          : inventoryService.consume({
+              itemId: selected.id,
+              quantity: qty,
+              transactionDate: form.transaction_date,
               department: form.reference || "",
+              purpose: form.notes || "",
               notes: form.notes || "",
             });
 
-        response = await fetch(`${endpoint}?${params.toString()}`, {
+        response = await fetch(endpoint, {
           method: "POST",
         });
       } else if (mode === "edit" && form.id) {
@@ -1434,89 +1434,6 @@ const Transactions = () => {
           <p className="hero-subtitle">
             Monitor stock movements, filter by type and date, and manage transactions efficiently.
           </p>
-          <div className="stats">
-            <span className="stat-badge">
-              <Package size={14} /> Total: {transactions.length}
-            </span>
-            <span className="stat-badge open">
-              <CheckCircle size={14} /> Opening: {transactions.filter(t => t.transaction_type === 'OPENING').length}
-            </span>
-            <span className="stat-badge in">
-              <TrendingUp size={14} /> Inward: {transactions.filter(t => t.transaction_type === 'IN' || t.transaction_type === 'RECEIVE').length}
-            </span>
-            <span className="stat-badge out">
-              <AlertCircle size={14} /> Outward: {transactions.filter(t => t.transaction_type === 'OUT' || t.transaction_type === 'CONSUME').length}
-            </span>
-          </div>
-        </div>
-
-        <div className="hero-actions">
-          <div className="search-container">
-            <Search className="search-icon" size={18} />
-            <input
-              className="search-input"
-              placeholder="Search transactions..."
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-            />
-            {search && (
-              <X 
-                className="clear-search" 
-                size={16} 
-                onClick={() => setSearch("")}
-              />
-            )}
-          </div>
-
-          <div className="filter-container">
-            <Filter size={18} />
-            <select
-              className="filter-select"
-              value={typeFilter}
-              onChange={(e) => setTypeFilter(e.target.value)}
-            >
-              <option value="all">All Types</option>
-              <option value="OPENING">Opening</option>
-              <option value="INWARD">Inward</option>
-              <option value="OUTWARD">Outward</option>
-              <option value="CLOSING">Closing</option>
-            </select>
-          </div>
-
-          <div className="filter-container">
-            <input 
-              type="date" 
-              className="filter-select"
-              value={fromDate} 
-              onChange={e => setFromDate(e.target.value)} 
-              placeholder="From Date"
-            />
-          </div>
-
-          <div className="filter-container">
-            <input 
-              type="date" 
-              className="filter-select"
-              value={toDate} 
-              onChange={e => setToDate(e.target.value)} 
-              placeholder="To Date"
-            />
-          </div>
-
-          <button className="btn-import" onClick={importFromExcel}>
-            <Upload size={18} />
-            Import Excel
-          </button>
-
-          <button className="btn-export" onClick={exportToExcel}>
-            <Download size={18} />
-            Export Excel
-          </button>
-
-          <button className="btn-primary" onClick={openAdd}>
-            <FiPlus size={18} />
-            Add Transaction
-          </button>
         </div>
       </div>
 
@@ -1544,22 +1461,74 @@ const Transactions = () => {
         </div>
       </div>
 
-      {/* CHART */}
-      <div className="chart-container">
-        <div className="chart-header">
-          <h3>Stock Movement Overview</h3>
-          <span className="chart-subtitle">Opening vs Inward vs Outward</span>
+      <div className="hero-actions">
+        <div className="search-container">
+          <Search className="search-icon" size={18} />
+          <input
+            className="search-input"
+            placeholder="Search transactions..."
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+          />
+          {search && (
+            <X
+              className="clear-search"
+              size={16}
+              onClick={() => setSearch("")}
+            />
+          )}
         </div>
-        <div className="chart-box">
-          <ResponsiveContainer width="90%" height={120}>
-            <BarChart data={chartData}>
-              <XAxis dataKey="name" />
-              <YAxis />
-              <Tooltip />
-              <Bar dataKey="value" fill="#2e698bff" />
-            </BarChart>
-          </ResponsiveContainer>
+
+        <div className="filter-container">
+          <Filter size={18} />
+          <select
+            className="filter-select"
+            value={typeFilter}
+            onChange={(e) => setTypeFilter(e.target.value)}
+          >
+            <option value="all">All Types</option>
+            <option value="OPENING">Opening</option>
+            <option value="INWARD">Inward</option>
+            <option value="OUTWARD">Outward</option>
+            <option value="CLOSING">Closing</option>
+          </select>
         </div>
+
+        <div className="filter-container">
+          <input
+            type="date"
+            className="filter-select"
+            value={fromDate}
+            onChange={e => setFromDate(e.target.value)}
+            placeholder="From Date"
+          />
+        </div>
+
+        <div className="filter-container">
+          <input
+            type="date"
+            className="filter-select"
+            value={toDate}
+            onChange={e => setToDate(e.target.value)}
+            placeholder="To Date"
+          />
+        </div>
+
+        <button className="btn-import" onClick={importFromExcel}>
+          <Upload size={18} />
+          Import Excel
+        </button>
+
+        <button className="btn-export" onClick={exportToExcel}>
+          <Download size={18} />
+          Export Excel
+        </button>
+
+        <span className="action-separator" aria-hidden="true"></span>
+        <button className="btn-primary btn-add-transaction" onClick={openAdd}>
+          <FiPlus size={18} />
+          Add Transaction
+        </button>
       </div>
 
       {/* TABLE CONTAINER */}
@@ -1574,8 +1543,6 @@ const Transactions = () => {
                 <th>SKU/MODULES</th>
                 <th>TYPE</th>
                 <th>OPENING STOCK</th>
-                <th>INWARD</th>
-                <th>OUTWARD</th>
                 <th>CLOSING STOCK</th>
                 <th>DATE</th>
                 <th>REFERENCE</th>
@@ -1586,14 +1553,14 @@ const Transactions = () => {
             <tbody>
               {loading ? (
                 <tr>
-                  <td colSpan={12} className="loading-row">
+                  <td colSpan={10} className="loading-row">
                     <div className="loading-spinner"></div>
                     Loading transactions...
                   </td>
                 </tr>
               ) : filtered.length === 0 ? (
                 <tr>
-                  <td colSpan={12} className="empty-row">
+                  <td colSpan={10} className="empty-row">
                     <div className="empty-state">
                       <Package size={48} />
                       <p>No transactions found</p>
@@ -1631,8 +1598,6 @@ const Transactions = () => {
                         </span>
                       </td>
                       <td className="opening">{t.opening_stock || 0}</td>
-                      <td className="received">{t.received_stock || 0}</td>
-                      <td className="consumed">{t.consumed_stock || 0}</td>
                       <td className="closing">
                         <div className="closing-container">
                           <div className="closing-value">{closing(t)}</div>
@@ -1710,130 +1675,171 @@ const Transactions = () => {
             </div>
 
             <div className="modal-body">
-              <div className="form-grid">
-                {/* Row 1 */}
-                <div className="form-group">
-                  <label>Transaction ID *</label>
-                  <input
-                    placeholder="Transaction ID"
-                    value={form.transaction_id}
-                    onChange={e => setForm({ ...form, transaction_id: e.target.value })}
-                    disabled={mode === "view"}
-                    required
-                  />
+              {mode === "view" ? (
+                <div className="details-grid">
+                  <div className="detail-item">
+                    <span className="detail-label">Transaction ID</span>
+                    <span className="detail-value">{form.transaction_id || "-"}</span>
+                  </div>
+                  <div className="detail-item">
+                    <span className="detail-label">Item Name</span>
+                    <span className="detail-value">{form.item_name || "-"}</span>
+                  </div>
+                  <div className="detail-item">
+                    <span className="detail-label">SKU/Modules</span>
+                    <span className="detail-value">{form.sku || "-"}</span>
+                  </div>
+                  <div className="detail-item">
+                    <span className="detail-label">Transaction Type</span>
+                    <span className="detail-value">{getDisplayTxnType(form.transaction_type)}</span>
+                  </div>
+                  <div className="detail-item">
+                    <span className="detail-label">Opening Stock</span>
+                    <span className="detail-value">{Number(form.opening_stock) || 0}</span>
+                  </div>
+                  <div className="detail-item">
+                    <span className="detail-label">{getQuantityLabel(form.transaction_type)}</span>
+                    <span className="detail-value">{getQuantityValue(form)}</span>
+                  </div>
+                  <div className="detail-item">
+                    <span className="detail-label">Closing Stock</span>
+                    <span className="detail-value">{closing(form)}</span>
+                  </div>
+                  <div className="detail-item">
+                    <span className="detail-label">Transaction Date</span>
+                    <span className="detail-value">{form.transaction_date?.split("T")[0] || "-"}</span>
+                  </div>
+                  <div className="detail-item detail-item-full">
+                    <span className="detail-label">Reference</span>
+                    <span className="detail-value">{form.reference || "-"}</span>
+                  </div>
                 </div>
+              ) : (
+                <div className="form-grid">
+                  {/* Row 1 */}
+                  <div className="form-group">
+                    <label>Transaction ID *</label>
+                    <input
+                      placeholder="Transaction ID"
+                      value={form.transaction_id}
+                      onChange={e => setForm({ ...form, transaction_id: e.target.value })}
+                      disabled={mode === "view"}
+                      required
+                    />
+                  </div>
 
-                <div className="form-group">
-                  <label>Item Name *</label>
-                  <select
-                    value={form.sku || ""}
-                    onChange={e => onSelectItem(e.target.value)}
-                    disabled={mode === "view"}
-                    required
-                  >
-                    <option value="">Select Item</option>
-                    {items.map((item) => (
-                      <option key={item.id} value={item.sku}>
-                        {item.item_name} ({item.sku})
-                      </option>
-                    ))}
-                  </select>
-                </div>
+                  <div className="form-group">
+                    <label>Item Name *</label>
+                    <select
+                      value={form.sku || ""}
+                      onChange={e => onSelectItem(e.target.value)}
+                      disabled={mode === "view"}
+                      required
+                    >
+                      <option value="">Select Item</option>
+                      {items.map((item) => (
+                        <option key={item.id} value={item.sku}>
+                          {item.item_name} ({item.sku})
+                        </option>
+                      ))}
+                    </select>
+                  </div>
 
-                <div className="form-group">
-                  <label>SKU/Modules</label>
-                  <input
-                    placeholder="SKU or Modules (e.g., 8 MODULE)"
-                    value={form.sku}
-                    onChange={e => setForm({ ...form, sku: e.target.value })}
-                    disabled
-                  />
-                </div>
+                  <div className="form-group">
+                    <label>SKU/Modules</label>
+                    <input
+                      placeholder="SKU or Modules (e.g., 8 MODULE)"
+                      value={form.sku}
+                      onChange={e => setForm({ ...form, sku: e.target.value })}
+                      disabled
+                    />
+                  </div>
 
-                <div className="form-group">
-                  <label>Transaction Type *</label>
-                  <select
-                    value={form.transaction_type}
-                    onChange={e => setForm({ ...form, transaction_type: e.target.value })}
-                    disabled={mode === "view"}
-                    required
-                  >
-                    <option value="RECEIVE">RECEIVE</option>
-                    <option value="CONSUME">CONSUME</option>
-                    <option value="IN">IN (Legacy)</option>
-                    <option value="OUT">OUT (Legacy)</option>
-                  </select>
-                </div>
+                  <div className="form-group">
+                    <label>Transaction Type *</label>
+                    <select
+                      value={form.transaction_type}
+                      onChange={e => setForm({ ...form, transaction_type: e.target.value })}
+                      disabled={mode === "view"}
+                      required
+                    >
+                      <option value="RECEIVE">RECEIVE</option>
+                      <option value="CONSUME">CONSUME</option>
+                      <option value="IN">IN (Legacy)</option>
+                      <option value="OUT">OUT (Legacy)</option>
+                    </select>
+                  </div>
 
-                {/* Row 2 */}
-                <div className="form-group">
-                  <label>Opening Stock</label>
-                  <input
-                    type="number"
-                    placeholder="Opening Stock"
-                    value={form.opening_stock}
-                    onChange={e => setForm({ ...form, opening_stock: Number(e.target.value) || 0 })}
-                    disabled
-                    min="0"
-                  />
-                </div>
+                  {/* Row 2 */}
+                  <div className="form-group">
+                    <label>Opening Stock</label>
+                    <input
+                      type="number"
+                      placeholder="Opening Stock"
+                      value={form.opening_stock}
+                      onChange={e => setForm({ ...form, opening_stock: Number(e.target.value) || 0 })}
+                      disabled
+                      min="0"
+                    />
+                  </div>
 
-                <div className="form-group">
-                  <label>Inward</label>
-                  <input
-                    type="number"
-                    placeholder="Inward"
-                    value={form.received_stock}
-                    onChange={e => setForm({ ...form, received_stock: Number(e.target.value) || 0 })}
-                    disabled={mode === "view" || !(form.transaction_type === "RECEIVE" || form.transaction_type === "IN")}
-                    min="0"
-                  />
-                </div>
+                  <div className="form-group">
+                    <label>Inward</label>
+                    <input
+                      type="number"
+                      placeholder="Inward"
+                      value={form.received_stock}
+                      onChange={e => setForm({ ...form, received_stock: Number(e.target.value) || 0 })}
+                      disabled={mode === "view" || !(form.transaction_type === "RECEIVE" || form.transaction_type === "IN")}
+                      min="0"
+                    />
+                  </div>
 
-                <div className="form-group">
-                  <label>Outward</label>
-                  <input
-                    type="number"
-                    placeholder="Outward"
-                    value={form.consumed_stock}
-                    onChange={e => setForm({ ...form, consumed_stock: Number(e.target.value) || 0 })}
-                    disabled={mode === "view" || !(form.transaction_type === "CONSUME" || form.transaction_type === "OUT")}
-                    min="0"
-                  />
-                </div>
+                  <div className="form-group">
+                    <label>Outward</label>
+                    <input
+                      type="number"
+                      placeholder="Outward"
+                      value={form.consumed_stock}
+                      onChange={e => setForm({ ...form, consumed_stock: Number(e.target.value) || 0 })}
+                      disabled={mode === "view" || !(form.transaction_type === "CONSUME" || form.transaction_type === "OUT")}
+                      min="0"
+                    />
+                  </div>
 
-                <div className="form-group">
-                  <label>Closing Stock</label>
-                  <input
-                    type="number"
-                    value={(Number(form.opening_stock) || 0) + (Number(form.received_stock) || 0) - (Number(form.consumed_stock) || 0)}
-                    disabled
-                    readOnly
-                  />
-                </div>
+                  <div className="form-group">
+                    <label>Closing Stock</label>
+                    <input
+                      type="number"
+                      value={(Number(form.opening_stock) || 0) + (Number(form.received_stock) || 0) - (Number(form.consumed_stock) || 0)}
+                      disabled
+                      readOnly
+                    />
+                  </div>
 
-                {/* Row 3 */}
-                <div className="form-group">
-                  <label>Transaction Date *</label>
-                  <input
-                    type="date"
-                    value={form.transaction_date}
-                    onChange={e => setForm({ ...form, transaction_date: e.target.value })}
-                    disabled={mode === "view"}
-                    required
-                  />
-                </div>
+                  {/* Row 3 */}
+                  <div className="form-group">
+                    <label>Transaction Date *</label>
+                    <input
+                      type="date"
+                      value={form.transaction_date}
+                      onChange={e => setForm({ ...form, transaction_date: e.target.value })}
+                      disabled={mode === "view"}
+                      required
+                    />
+                  </div>
 
-                <div className="form-group">
-                  <label>Reference</label>
-                  <input
-                    placeholder="Reference"
-                    value={form.reference}
-                    onChange={e => setForm({ ...form, reference: e.target.value })}
-                    disabled={mode === "view"}
-                  />
+                  <div className="form-group">
+                    <label>Reference</label>
+                    <input
+                      placeholder="Reference"
+                      value={form.reference}
+                      onChange={e => setForm({ ...form, reference: e.target.value })}
+                      disabled={mode === "view"}
+                    />
+                  </div>
                 </div>
-              </div>
+              )}
             </div>
 
             <div className="modal-footer">

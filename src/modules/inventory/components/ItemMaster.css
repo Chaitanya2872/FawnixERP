@@ -45,12 +45,12 @@
   font-size: 28px;
   font-weight: 700;
   margin: 4px 0 0;
-  color: #1e40af;
+  color: #000000;
 }
 
 .card-subtitle {
   font-size: 13px;
-  color: #64748b;
+  color: #000000;
   font-weight: 500;
 }
 
@@ -59,7 +59,7 @@
   align-items: center;
   gap: 8px;
   font-size: 14px;
-  color: #475569;
+  color: #000000;
   font-weight: 600;
 }
 
